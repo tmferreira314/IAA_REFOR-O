@@ -179,3 +179,13 @@ ax.set_xticks(x); ax.set_xlabel("Estado s"); ax.set_ylim(0, 1.1)
 ax.legend(ncol=2, loc="upper left")
 ax.set_title(f"Índice de compensação vs. anotações (g = {g})")
 plt.tight_layout(); plt.show(); plt.close();
+
+##############################################################################################################
+# PERGUNTA 1.c)
+
+# indice de compensacao sem ajustar
+c_sem = indice_compensacao(sequencias_treino, ajustar=False, ficheiro="estados.npz")
+
+print("c(s) sem ajuste:", c_sem)
+print("c(g) com ajuste:", c[g], " sem ajuste:", c_sem[g])
+print("Estados do maior para o menor c sem ajuste:", np.argsort(-c_sem))

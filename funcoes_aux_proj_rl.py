@@ -109,9 +109,6 @@ def atribuir_estados(seq, ficheiro="estados.npz"):
     return np.argmin(((Z[:, None, :] - E["centroides"][None]) ** 2).sum(-1), axis=1)
 
 
-# --------------------------------------------------------------------------------------------
-# Índice de compensação c(s)
-# --------------------------------------------------------------------------------------------
 def indice_compensacao(sequencias, ajustar=True, ficheiro="estados.npz"):
     """Índice de compensação c(s) em [0, 1] para cada um dos K estados.
 
@@ -143,3 +140,4 @@ def indice_compensacao(sequencias, ajustar=True, ficheiro="estados.npz"):
     m = np.array([F[z == k].mean(0) for k in range(K)])
     m = (m - m.min(0)) / np.maximum(m.max(0) - m.min(0), 1e-8)
     return m.mean(1)
+
