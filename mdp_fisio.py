@@ -71,35 +71,33 @@ for k, ax in enumerate(axes.ravel()):
     ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
 axes[0, 0].invert_yaxis()      # como os eixos são partilhados, inverte todos
 fig.suptitle("Centróides do E1 — pulso ativo (marcador 16) a azul")
-plt.tight_layout(); plt.show()
+plt.tight_layout(); plt.show(); plt.close();
 
 ##############################################################################################################
 # PERGUNTA 1.b)
 
-# matriz de contagens C e matriz P_emp
 def matriz_contagens(estados_seq, K):
-    """C[s, s'] = número de vezes que uma pose em s é seguida de uma pose em s'
-    (só dentro da mesma sequência)."""
+    #C[s, s'] = numero de vezes que passa da pose s para a pose s', so dentro da mesma sequencia
     C = np.zeros((K, K), dtype=int)
-    for z in estados_seq:                       # z = estados de UMA sequência
-        for s, s_seg in zip(z[:-1], z[1:]):     # pares (pose t, pose t+1)
-            C[s, s_seg] += 1
+    for z in estados_seq: # z = estados de só uma sequência
+        for s, s_seg in zip(z[:-1], z[1:]): # pares, pose t, pose t+1
+            C[s, s_seg] += 1 # conta a transicão
     return C
 
 
 def matriz_P_emp(C):
-    """P_emp[s, s'] = C[s, s'] / soma da linha s. Sem saídas -> fica em s."""
+    #P_emp[s, s'] = C[s, s'] / soma da linha s. matriz de contagens em probabilidades
     K = C.shape[0]
     P_emp = np.zeros((K, K))
-    for s in range(K):
-        total = C[s].sum()
+    for s in range(K): # passa por todos os estados
+        total = C[s].sum() # soma o numero de transicoes que foram feitas a partir desse estado ( a linha toda)
         if total > 0:
-            P_emp[s] = C[s] / total
-        else:
+            P_emp[s] = C[s] / total # calcula a probabilidade (passa por cada valor da linha e divide por total)
+        else: # se houver um estado onde nao houve nenhuma transição, haveria divisao por zero.
             P_emp[s, s] = 1.0
     return P_emp
 
-
+# funcao auxiliar
 def indice_compensacao(sequencias, ajustar=True, ficheiro="estados.npz"):
     """Índice de compensação c(s) em [0, 1] para cada um dos K estados.
 
@@ -133,20 +131,21 @@ def indice_compensacao(sequencias, ajustar=True, ficheiro="estados.npz"):
     return m.mean(1)
 
 
-# ii) Fração média de compensação anotada por estado
+# das poses em estados s, que fracao vem de sequencias com compensacao
 def fracao_compensacao(estados_seq, rotulos, K):
-    """rotulos: (n_seq, 3) com 0/1 para ombro, tronco e cabeça de cada sequência.
-    Cada pose herda os rótulos da sua sequência; faz-se a média por estado."""
+    #rotulos, (n_seq, 3) com 0/1 para ombro, tronco e cabeça de cada sequência
+    #Cada pose mantem os rótulos da sua sequência, faz-se a média por estado
     soma = np.zeros((K, 3))
     n = np.zeros(K)
-    for z, rot in zip(estados_seq, rotulos):
-        for s in z:
-            soma[s] += rot
-            n[s] += 1
-    por_tipo = soma / np.maximum(n, 1)[:, None]    # (K, 3): fração de cada tipo
-    return por_tipo, por_tipo.mean(1)              # e a média dos três
+    for z, rot in zip(estados_seq, rotulos): # percorre sequencias e os seus rotulos
+        for s in z: # percorre as poses da seq
+            soma[s] += rot # conta, por tipo de compensacao, as poses de s vindas de sequências com compensação soma[s] = [n, n, n]
+            n[s] += 1      # conta o total de poses no estado s, que tem compensação
+    fracao_separado = soma / np.maximum(n, 1)[:, None]  # (K, 3), fração de cada tipo de compensacao
+    return fracao_separado, fracao_separado.mean(1)  # mean faz a média das três (K,)
 
 
+# obtem os matrizes e valores necessários
 C = matriz_contagens(estados_seq, K)
 P_emp = matriz_P_emp(C)
 
@@ -155,12 +154,12 @@ frac_tipo, frac = fracao_compensacao(estados_seq, rotulos, K)
 
 c = indice_compensacao(sequencias_treino, ficheiro="estados.npz")
 
+#imprime os valores
 np.set_printoptions(precision=2, suppress=True)
 print("Diagonal de P_emp:", np.diag(P_emp))
 print("Ações exequíveis (C >= 2) por estado:", (C >= 2).sum(1))
 print("c(s):   ", c)
 print("fração: ", frac)
-print("Correlação de Pearson:", np.corrcoef(c, frac)[0, 1])
 
 # Heatmap de P_emp
 fig, ax = plt.subplots(figsize=(7, 6))
@@ -169,7 +168,7 @@ fig.colorbar(im, ax=ax, label="P_emp(s' | s)")
 ax.set_xticks(range(K)); ax.set_yticks(range(K))
 ax.set_xlabel("Estado seguinte s'"); ax.set_ylabel("Estado atual s")
 ax.set_title("Dinâmica empírica P_emp")
-plt.tight_layout(); plt.show()
+plt.tight_layout(); plt.show(); plt.close();
 
 # Barras: c(s) vs. fração anotada
 x = np.arange(K); w = 0.4
@@ -179,4 +178,4 @@ ax.bar(x + w/2, frac, w, label="fração média anotada")
 ax.set_xticks(x); ax.set_xlabel("Estado s"); ax.set_ylim(0, 1.1)
 ax.legend(ncol=2, loc="upper left")
 ax.set_title(f"Índice de compensação vs. anotações (g = {g})")
-plt.tight_layout(); plt.show()
+plt.tight_layout(); plt.show(); plt.close();
