@@ -73,5 +73,110 @@ axes[0, 0].invert_yaxis()      # como os eixos são partilhados, inverte todos
 fig.suptitle("Centróides do E1 — pulso ativo (marcador 16) a azul")
 plt.tight_layout(); plt.show()
 
-
+##############################################################################################################
 # PERGUNTA 1.b)
+
+# matriz de contagens C e matriz P_emp
+def matriz_contagens(estados_seq, K):
+    """C[s, s'] = número de vezes que uma pose em s é seguida de uma pose em s'
+    (só dentro da mesma sequência)."""
+    C = np.zeros((K, K), dtype=int)
+    for z in estados_seq:                       # z = estados de UMA sequência
+        for s, s_seg in zip(z[:-1], z[1:]):     # pares (pose t, pose t+1)
+            C[s, s_seg] += 1
+    return C
+
+
+def matriz_P_emp(C):
+    """P_emp[s, s'] = C[s, s'] / soma da linha s. Sem saídas -> fica em s."""
+    K = C.shape[0]
+    P_emp = np.zeros((K, K))
+    for s in range(K):
+        total = C[s].sum()
+        if total > 0:
+            P_emp[s] = C[s] / total
+        else:
+            P_emp[s, s] = 1.0
+    return P_emp
+
+
+def indice_compensacao(sequencias, ajustar=True, ficheiro="estados.npz"):
+    """Índice de compensação c(s) em [0, 1] para cada um dos K estados.
+
+    sequencias: lista de sequências (T, 66) do E1 (por exemplo, as dos pacientes de treino).
+    ajustar: se True (por omissão), retira a parte de cada medida explicada pela altura da mão.
+
+    Passos:
+      1. para cada pose (normalizada com normalizar_pose), calcula três medidas: inclinação do
+         tronco |u_m|, cabeça baixa v_0 - v_m e ombro elevado |v_11 - v_12|, onde (u_m, v_m) é o
+         ponto médio dos ombros (marcadores 11 e 12);
+      2. se ajustar=True, ajusta cada medida à altura da mão v_16 por regressão linear e fica
+         com o resíduo (em 2D, levantar o braço desloca por si só estes marcadores);
+      3. calcula a média de cada medida por estado, normaliza-a para [0, 1] entre os K estados
+         e devolve a média das três.
+    """
+    X = normalizar_pose(np.concatenate(sequencias)).reshape(-1, 33, 2)
+    z = np.concatenate([atribuir_estados(seq, ficheiro) for seq in sequencias])
+    E = np.load(ficheiro)
+    K = E["centroides"].shape[0]
+    ombros = X[:, [11, 12]].mean(1)
+    ombros = X[:, [11, 12]].mean(1)
+    F = np.stack([np.abs(ombros[:, 0]),                    # inclinação do tronco
+                  X[:, 0, 1] - ombros[:, 1],               # cabeça baixa
+                  np.abs(X[:, 11, 1] - X[:, 12, 1])],      # ombro elevado
+                 axis=1)
+    if ajustar:
+        A = np.c_[np.ones(len(X)), X[:, 16, 1]]
+        F = F - A @ np.linalg.lstsq(A, F, rcond=None)[0]
+    m = np.array([F[z == k].mean(0) for k in range(K)])
+    m = (m - m.min(0)) / np.maximum(m.max(0) - m.min(0), 1e-8)
+    return m.mean(1)
+
+
+# ii) Fração média de compensação anotada por estado
+def fracao_compensacao(estados_seq, rotulos, K):
+    """rotulos: (n_seq, 3) com 0/1 para ombro, tronco e cabeça de cada sequência.
+    Cada pose herda os rótulos da sua sequência; faz-se a média por estado."""
+    soma = np.zeros((K, 3))
+    n = np.zeros(K)
+    for z, rot in zip(estados_seq, rotulos):
+        for s in z:
+            soma[s] += rot
+            n[s] += 1
+    por_tipo = soma / np.maximum(n, 1)[:, None]    # (K, 3): fração de cada tipo
+    return por_tipo, por_tipo.mean(1)              # e a média dos três
+
+
+C = matriz_contagens(estados_seq, K)
+P_emp = matriz_P_emp(C)
+
+rotulos = sequencias[["Compensação_Ombro", "Compensação_Tronco", "Compensação_Cabeça"]].to_numpy()
+frac_tipo, frac = fracao_compensacao(estados_seq, rotulos, K)
+
+c = indice_compensacao(sequencias_treino, ficheiro="estados.npz")
+
+np.set_printoptions(precision=2, suppress=True)
+print("Diagonal de P_emp:", np.diag(P_emp))
+print("Ações exequíveis (C >= 2) por estado:", (C >= 2).sum(1))
+print("c(s):   ", c)
+print("fração: ", frac)
+print("Correlação de Pearson:", np.corrcoef(c, frac)[0, 1])
+
+# Heatmap de P_emp
+fig, ax = plt.subplots(figsize=(7, 6))
+im = ax.imshow(P_emp, cmap="viridis")
+fig.colorbar(im, ax=ax, label="P_emp(s' | s)")
+ax.set_xticks(range(K)); ax.set_yticks(range(K))
+ax.set_xlabel("Estado seguinte s'"); ax.set_ylabel("Estado atual s")
+ax.set_title("Dinâmica empírica P_emp")
+plt.tight_layout(); plt.show()
+
+# Barras: c(s) vs. fração anotada
+x = np.arange(K); w = 0.4
+fig, ax = plt.subplots(figsize=(10, 4))
+ax.bar(x - w/2, c, w, label="c(s)  (indice_compensacao)")
+ax.bar(x + w/2, frac, w, label="fração média anotada")
+ax.set_xticks(x); ax.set_xlabel("Estado s"); ax.set_ylim(0, 1.1)
+ax.legend(ncol=2, loc="upper left")
+ax.set_title(f"Índice de compensação vs. anotações (g = {g})")
+plt.tight_layout(); plt.show()
