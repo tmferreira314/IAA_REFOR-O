@@ -189,3 +189,115 @@ c_sem = indice_compensacao(sequencias_treino, ajustar=False, ficheiro="estados.n
 print("c(s) sem ajuste:", c_sem)
 print("c(g) com ajuste:", c[g], " sem ajuste:", c_sem[g])
 print("Estados do maior para o menor c sem ajuste:", np.argsort(-c_sem))
+
+
+##############################################################################################################
+# PERGUNTA 1.d)
+
+def construir_mdp(P_emp, C, c, g, ro=0.8, w_c=20, R_g=20, n_min=2):
+    K = C.shape[0]
+    P = np.zeros((K, K, K)) # P[a, s, s']
+    R = np.zeros((K, K))  # R[s, a]
+
+    # recompensa de entrar em cada estado s'
+    r = -1 - w_c * c
+    r[g] += R_g # bonus por chegar ao alvo
+
+    # percorre cada estado
+    for s in range(K):
+        for a in range(K): # percorre cada acao em cada estado
+            if s == g: # ja está no alvo, acabou o exercicio, a probabilidade de manter-se ai é 100%
+                P[a, s, g] = 1.0
+                continue # qualquer recompensa é nula
+            if C[s, a] >= n_min: # ve se a instrucao e exequivel
+                P[a, s] = (1 - ro) * P_emp[s] 
+                P[a, s, a] += ro   # no caso que a ação é comprida (a = s'), soma ro
+            else: # instrucao nao exequivel
+                P[a, s] = P_emp[s]
+            R[s, a] = np.sum(P[a, s] * r) # recompensas
+    return P, R
+
+
+P, R = construir_mdp(P_emp, C, c, g)
+
+print("Dimensões de P:", P.shape, " de R:", R.shape)
+print("Todas as linhas de P somam 1:", np.allclose(P.sum(axis=2), 1))
+
+##############################################################################################################
+# PERGUNTA 1.e)
+
+# cria a politica
+def modelo_politica(pi, P, R):
+    K = R.shape[0]
+    P_pi = np.zeros((K, K))
+    R_pi = np.zeros(K)
+    for s in range(K):  # cada pose
+        for a in range(K):   # cada instrucao
+            P_pi[s] += pi[s, a] * P[a, s] # probabilidade de dar a instrucao x para onde ela leva
+            R_pi[s] += pi[s, a] * R[s, a] # probabilidade de dar a instrucao x recompensa dela
+    return P_pi, R_pi
+
+# i) avaliacao por sistema linear
+def avaliar_linear(pi, P, R, g, gamma=0.95):
+    P_pi, R_pi = modelo_politica(pi, P, R)
+    P_pi[g] = 0 # g final, V(g) = 0
+    R_pi[g] = 0
+    return np.linalg.solve(np.eye(len(R_pi)) - gamma * P_pi, R_pi)
+
+# ii) avaliacao iterativa
+def avaliar_iterativa(pi, P, R, g, gamma=0.95, tol=1e-6):
+    P_pi, R_pi = modelo_politica(pi, P, R)
+    V = np.zeros(len(R_pi)) # V começa nulo
+    n = 0
+    while True:
+        V_novo = R_pi + gamma * P_pi @ V # equacao de Bellman
+        V_novo[g] = 0 # g final, V[g] = 0
+        n += 1 # +1 iteracao
+        if np.max(np.abs(V_novo - V)) < tol: # continua ate o valor de V variar menos que tol
+            return V_novo, n
+        V = V_novo
+
+# valor de dar cada instrucao em cada estado, Q[s, a]
+def calcular_Q(V, P, R, gamma=0.95):
+    return R + gamma * (P @ V).T # transposta par trocar para (s, a)
+
+# iii) iteracao de valor
+def iteracao_valor(P, R, g, gamma=0.95, tol=1e-6):
+    V = np.zeros(R.shape[0]) # V comeca nulo
+    n = 0
+    while True:
+        V_novo = np.max(calcular_Q(V, P, R, gamma), axis=1) # melhor instrucao
+        V_novo[g] = 0
+        n += 1
+        if np.max(np.abs(V_novo - V)) < tol: # ate variar pouco
+            politica = np.argmax(calcular_Q(V_novo, P, R, gamma), axis=1)
+            return V_novo, politica, n
+        V = V_novo
+
+# iv) iteracao de politica
+def iteracao_politica(P, R, g, gamma=0.95, tol=1e-6):
+    S, A = R.shape
+    politica = np.zeros(S, dtype=int) # politica inicial qualquer
+    V = np.zeros(S)
+    n = 0
+    while True:
+        pi = np.eye(A)[politica] #indexa com identidade, 1 na instrucao escolhida
+        V_novo, _ = avaliar_iterativa(pi, P, R, g, gamma, tol)  # avaliar
+        politica = np.argmax(calcular_Q(V_novo, P, R, gamma), axis=1) # melhorar
+        n += 1
+        if np.max(np.abs(V_novo - V)) < tol: # ieracao ate nao variar
+            return V_novo, politica, n
+        V = V_novo
+
+
+# testar
+pi_unif = np.ones((K, K)) / K # politica aleatoria
+V_lin = avaliar_linear(pi_unif, P, R, g)
+V_it, n_it = avaliar_iterativa(pi_unif, P, R, g)
+V_vi, pol_vi, n_vi = iteracao_valor(P, R, g)
+V_pi, pol_pi, n_pi = iteracao_politica(P, R, g)
+
+print("Linear e iterativa iguais:", np.allclose(V_lin, V_it, atol=1e-4), " iterações:", n_it)
+print("Iterações Valor:", n_vi, " Politica:", n_pi)
+print("Mesmo V:", np.allclose(V_vi, V_pi, atol=1e-4), " mesma política:", np.array_equal(pol_vi, pol_pi))
+print("V(s0) aleatória:", V_lin[s0], " ótima:", V_vi[s0])
