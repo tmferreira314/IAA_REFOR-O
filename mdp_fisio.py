@@ -301,3 +301,15 @@ print("Linear e iterativa iguais:", np.allclose(V_lin, V_it, atol=1e-4), " itera
 print("Iterações Valor:", n_vi, " Politica:", n_pi)
 print("Mesmo V:", np.allclose(V_vi, V_pi, atol=1e-4), " mesma política:", np.array_equal(pol_vi, pol_pi))
 print("V(s0) aleatória:", V_lin[s0], " ótima:", V_vi[s0])
+
+##############################################################################################################
+# PERGUNTA 2.a)
+
+# politica aleatória
+pi_unif = np.ones((K, K)) / K # todas as instrucoes com a mesma probabilidade
+V_lin = avaliar_linear(pi_unif, P, R, g)
+V_it, n_it = avaliar_iterativa(pi_unif, P, R, g)
+
+print("V(s0) linear:", V_lin[s0], " iterativa:", V_it[s0])
+print("Diferença máxima:", np.max(np.abs(V_lin - V_it)))
+print("Iterações:", n_it)
