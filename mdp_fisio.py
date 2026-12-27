@@ -355,3 +355,23 @@ for i, (ax, s) in enumerate(zip(axes, traj)):
 axes[0].invert_yaxis()
 plt.tight_layout(); plt.savefig("PartI2c.png", dpi=200)
 plt.show()
+
+##############################################################################################################
+# PERGUNTA 2.d)
+
+plt.figure(figsize=(7, 4))
+for w in [0, 20, 50]:
+    P_w, R_w = construir_mdp(P_emp, C, c, g, w_c=w)
+    V_w, pol_w, difs_w = iteracao_valor(P_w, R_w, g)
+    V_p, pol_p, n_p = iteracao_politica(P_w, R_w, g)
+    traj_w = trajetoria_greedy(pol_w, P_w, s0, g)
+
+    print("w_c =", w, " V*(s0) =", V_w[s0].round(2), " trajetória:", traj_w)
+    print("   iterações valor:", len(difs_w), " política:", n_p, " iguais:", np.array_equal(pol_w, pol_p))
+    print("   ficar sempre em s0:", (-(1 + w * c[s0]) / (1 - 0.95)).round(2))
+    plt.semilogy(range(len(difs_w)), difs_w, marker="o", ms=3, label=f"w_c = {w}")
+
+plt.axhline(1e-6, color="tab:red", ls="--", label="valor de paragem")
+plt.xlabel("Iteração k"); plt.ylabel("max |V_k+1 - V_k|")
+plt.legend(); plt.tight_layout(); plt.savefig("PartI2d.png", dpi=200)
+plt.show()
