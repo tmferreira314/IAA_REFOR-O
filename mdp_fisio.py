@@ -335,3 +335,23 @@ plt.xlabel("Iteração k"); plt.ylabel("max |V_k+1 - V_k|")
 plt.title("Convergência da iteração de valor")
 plt.legend(); plt.tight_layout(); plt.savefig("PartI2b.png", dpi=200)
 plt.show()
+
+##############################################################################################################
+# PERGUNTA 2.c)
+from funcoes_aux_proj_rl import trajetoria_greedy
+
+# segue a politica otima de s0 ate g, com o paciente a cumprir sempre
+traj = trajetoria_greedy(pol_vi, P, s0, g)
+print("Trajetória:", traj)
+
+
+# desenha as poses por ordem
+fig, axes = plt.subplots(1, len(traj), figsize=(2 * len(traj), 4), sharex=True, sharey=True)
+for i, (ax, s) in enumerate(zip(axes, traj)):
+    cor = "tab:green" if s == g else ("tab:orange" if s == s0 else "k")
+    desenhar_pose(ax, cent_pose[s], cor)
+    ax.set_title(f"passo {i}\ns={s}", color=cor, fontsize=10)
+    ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
+axes[0].invert_yaxis()
+plt.tight_layout(); plt.savefig("PartI2c.png", dpi=200)
+plt.show()
