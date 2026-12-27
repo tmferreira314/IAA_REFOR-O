@@ -71,7 +71,8 @@ for k, ax in enumerate(axes.ravel()):
     ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
 axes[0, 0].invert_yaxis()      # como os eixos são partilhados, inverte todos
 fig.suptitle("Centróides do E1 — pulso ativo (marcador 16) a azul")
-plt.tight_layout(); plt.show(); plt.close();
+plt.tight_layout(); plt.savefig("PartI1a.png", dpi=200)
+plt.show();
 
 ##############################################################################################################
 # PERGUNTA 1.b)
@@ -168,9 +169,10 @@ fig.colorbar(im, ax=ax, label="P_emp(s' | s)")
 ax.set_xticks(range(K)); ax.set_yticks(range(K))
 ax.set_xlabel("Estado seguinte s'"); ax.set_ylabel("Estado atual s")
 ax.set_title("Dinâmica empírica P_emp")
-plt.tight_layout(); plt.show(); plt.close();
+plt.tight_layout(); plt.show(); plt.savefig("PartI1b_Pemp.png", dpi=200)
+plt.close();
 
-# Barras: c(s) vs. fração anotada
+# Barras c(s) e fração anotada
 x = np.arange(K); w = 0.4
 fig, ax = plt.subplots(figsize=(10, 4))
 ax.bar(x - w/2, c, w, label="c(s)  (indice_compensacao)")
@@ -178,7 +180,8 @@ ax.bar(x + w/2, frac, w, label="fração média anotada")
 ax.set_xticks(x); ax.set_xlabel("Estado s"); ax.set_ylim(0, 1.1)
 ax.legend(ncol=2, loc="upper left")
 ax.set_title(f"Índice de compensação vs. anotações (g = {g})")
-plt.tight_layout(); plt.show(); plt.close();
+plt.tight_layout(); plt.show(); plt.savefig("PartI1b_barras.png", dpi=200)
+plt.close();
 
 ##############################################################################################################
 # PERGUNTA 1.c)
@@ -264,14 +267,14 @@ def calcular_Q(V, P, R, gamma=0.95):
 # iii) iteracao de valor
 def iteracao_valor(P, R, g, gamma=0.95, tol=1e-6):
     V = np.zeros(R.shape[0]) # V comeca nulo
-    n = 0
+    difs = [] # maior variacao de V em cada iteracao
     while True:
         V_novo = np.max(calcular_Q(V, P, R, gamma), axis=1) # melhor instrucao
         V_novo[g] = 0
-        n += 1
-        if np.max(np.abs(V_novo - V)) < tol: # ate variar pouco
+        difs.append(np.max(np.abs(V_novo - V))) # guarda a variacao
+        if difs[-1] < tol: # difs[-1] é a ultima variacao, acaba quando variar pouco
             politica = np.argmax(calcular_Q(V_novo, P, R, gamma), axis=1)
-            return V_novo, politica, n
+            return V_novo, politica, difs
         V = V_novo
 
 # iv) iteracao de politica
@@ -313,3 +316,22 @@ V_it, n_it = avaliar_iterativa(pi_unif, P, R, g)
 print("V(s0) linear:", V_lin[s0], " iterativa:", V_it[s0])
 print("Diferença máxima:", np.max(np.abs(V_lin - V_it)))
 print("Iterações:", n_it)
+
+##############################################################################################################
+# PERGUNTA 2.b)
+
+V_vi, pol_vi, difs_valor = iteracao_valor(P, R, g)
+V_itpol, pol_itpol, n_itpol = iteracao_politica(P, R, g)
+
+print("Iterações valor:", len(difs_valor), " política:", n_itpol)
+print("Diferença máxima entre os V:", np.max(np.abs(V_vi - V_itpol)))
+print("Políticas iguais:", np.array_equal(pol_vi, pol_itpol))
+print("Política ótima:", pol_vi)
+
+plt.figure(figsize=(7, 4))
+plt.semilogy(range(len(difs_valor)), difs_valor, marker="o", ms=4)
+plt.axhline(1e-6, color="tab:red", ls="--", label="valor de paragem")
+plt.xlabel("Iteração k"); plt.ylabel("max |V_k+1 - V_k|")
+plt.title("Convergência da iteração de valor")
+plt.legend(); plt.tight_layout(); plt.savefig("PartI2b.png", dpi=200)
+plt.show()
